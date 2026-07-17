@@ -1,7 +1,51 @@
 [project]
 name = "reconsmart"
 version = "0.1.0"
-description = "Add your description here"
+description = "Enterprise-grade financial reconciliation engine"
 readme = "README.md"
 requires-python = ">=3.13"
-dependencies = []
+authors = [
+    { name = "James Njoroge" }
+]
+
+dependencies = [
+    "fastapi>=0.116.0",
+    "uvicorn[standard]>=0.35.0",
+    "pandas>=2.3.0",
+    "openpyxl>=3.1.5",
+    "pydantic>=2.11.0",
+    "python-dateutil>=2.9.0",
+    "rapidfuzz>=3.14.0",
+    "networkx>=3.5",
+    "scipy>=1.16.0",
+    "recordlinkage>=0.16",
+    "numpy>=2.3.0",
+    "loguru>=0.7.3",
+    "typer>=0.16.0",
+    "xlsxwriter>=3.2.5",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4.0",
+    "pytest-cov>=6.2.0",
+    "ruff>=0.12.0",
+    "black>=25.1.0",
+    "mypy>=1.17.0",
+    "pre-commit>=4.2.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.black]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+warn_unused_configs = true
