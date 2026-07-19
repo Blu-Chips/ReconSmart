@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from app.engine.importer.excel_reader import ExcelReader
+from backend.app.engine.importer.excel_reader import ExcelReader
 
 
 def main() -> None:
