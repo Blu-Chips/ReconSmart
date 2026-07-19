@@ -1,48 +1,78 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import Decimal
+
+from backend.app.engine.models.transaction import Transaction
 
 
-@dataclass
+@dataclass(frozen=True)
 class Candidate:
-
-    ledger_index: int
-
-    bank_index: int
-
+    ledger_row_number: int
+    bank_row_number: int
+    amount: Decimal
     score: float
-
-    import pandas as pd
-
-from .candidate_generator import Candidate
+    date_delta_days: int
+    reasons: tuple[str, ...]
 
 
 class CandidateGenerator:
-
     def generate(
         self,
-        ledger: pd.DataFrame,
-        bank: pd.DataFrame,
-        ledger_amount_col: str,
-        bank_amount_col: str,
-    ):
+        ledger_transactions: Sequence[Transaction],
+        bank_transactions: Sequence[Transaction],
+        max_date_delta_days: int = 2,
+    ) -> list[Candidate]:
+        candidates: list[Candidate] = []
 
-        candidates = []
+        for ledger_transaction in ledger_transactions:
+            for bank_transaction in bank_transactions:
+                if ledger_transaction.amount != bank_transaction.amount:
+                    continue
 
-        for l_idx, l_row in ledger.iterrows():
+                date_delta_days = abs(
+                    (ledger_transaction.transaction_date - bank_transaction.transaction_date).days
+                )
+                reference_match = (
+                    ledger_transaction.normalized_reference is not None
+                    and ledger_transaction.normalized_reference
+                    == bank_transaction.normalized_reference
+                )
+                description_match = (
+                    ledger_transaction.normalized_description is not None
+                    and ledger_transaction.normalized_description
+                    == bank_transaction.normalized_description
+                )
 
-            amount1 = l_row[ledger_amount_col]
+                if not reference_match and date_delta_days > max_date_delta_days:
+                    continue
 
-            for b_idx, b_row in bank.iterrows():
+                reasons: list[str] = ["amount_exact"]
+                score = 60.0
 
-                amount2 = b_row[bank_amount_col]
+                if reference_match:
+                    reasons.append("reference_exact")
+                    score += 25.0
 
-                if amount1 == amount2:
+                if date_delta_days == 0:
+                    reasons.append("date_exact")
+                    score += 15.0
+                elif date_delta_days <= max_date_delta_days:
+                    reasons.append("date_window")
+                    score += 10.0
 
-                    candidates.append(
-                        Candidate(
-                            ledger_index=l_idx,
-                            bank_index=b_idx,
-                            score=100,
-                        )
+                if description_match:
+                    reasons.append("description_exact")
+                    score += 5.0
+
+                candidates.append(
+                    Candidate(
+                        ledger_row_number=ledger_transaction.row_number,
+                        bank_row_number=bank_transaction.row_number,
+                        amount=ledger_transaction.amount,
+                        score=score,
+                        date_delta_days=date_delta_days,
+                        reasons=tuple(reasons),
                     )
+                )
 
         return candidates

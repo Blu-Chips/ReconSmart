@@ -30,6 +30,10 @@ class Transaction(BaseModel):
 
     description: Optional[str] = None
 
+    normalized_reference: Optional[str] = None
+
+    normalized_description: Optional[str] = None
+
     debit: Optional[Decimal] = None
 
     credit: Optional[Decimal] = None

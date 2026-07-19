@@ -1,20 +1,20 @@
 from dataclasses import dataclass
-from math import fabs
+from decimal import Decimal
+
+from backend.app.engine.models.transaction import Transaction
 
 
 @dataclass
 class ScoreResult:
     score: float
-    variance: float
+    variance: Decimal
     reason: str
 
 
 class TransactionScorer:
-
-    def score(self, ledger, bank):
-
+    def score(self, ledger: Transaction, bank: Transaction) -> ScoreResult:
         score = 0.0
-        reasons = []
+        reasons: list[str] = []
 
         # Amount (highest priority)
         amount_variance = abs(ledger.amount - bank.amount)
@@ -26,16 +26,22 @@ class TransactionScorer:
             return ScoreResult(
                 score=0,
                 variance=amount_variance,
-                reason="Amount mismatch"
+                reason="Amount mismatch",
             )
 
         # Reference
-        if ledger.reference and ledger.reference == bank.reference:
+        if (
+            ledger.normalized_reference
+            and ledger.normalized_reference == bank.normalized_reference
+        ) or (
+            ledger.reference
+            and ledger.reference == bank.reference
+        ):
             score += 25
             reasons.append("Reference")
 
         # Date
-        days = abs((ledger.date - bank.date).days)
+        days = abs((ledger.transaction_date - bank.transaction_date).days)
 
         if days == 0:
             score += 15
@@ -48,5 +54,5 @@ class TransactionScorer:
         return ScoreResult(
             score=score,
             variance=amount_variance,
-            reason=", ".join(reasons)
+            reason=", ".join(reasons),
         )

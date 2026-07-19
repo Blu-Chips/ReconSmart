@@ -1,23 +1,23 @@
 import re
+from typing import Any
+
 import pandas as pd
 
 
 class Normalizer:
-
     @staticmethod
-    def clean_text(value):
+    def clean_text(value: Any) -> str:
         if pd.isna(value):
             return ""
 
         value = str(value).upper().strip()
+        value = re.sub(r"[^A-Z0-9]+", " ", value)
+        value = re.sub(r"\s+", " ", value).strip()
 
-        value = re.sub(r"\s+", " ", value)
-        value = re.sub(r"[^A-Z0-9 ]", "", value)
-
-        return value
+        return str(value)
 
     @staticmethod
-    def clean_reference(value):
+    def clean_reference(value: Any) -> str:
         if pd.isna(value):
             return ""
 
@@ -25,23 +25,17 @@ class Normalizer:
 
         value = re.sub(r"[^A-Z0-9]", "", value)
 
-        return value
+        return str(value)
 
     @staticmethod
-    def clean_amount(value):
+    def clean_amount(value: Any) -> float:
         return round(float(value), 2)
 
-    def normalize(self, df: pd.DataFrame):
-
+    def normalize(self, df: pd.DataFrame) -> pd.DataFrame:
         df = df.copy()
-
-        df.columns = [
-            c.strip().upper().replace(" ", "_")
-            for c in df.columns
-        ]
+        df.columns = [str(c).strip().upper().replace(" ", "_") for c in df.columns]
 
         for col in df.columns:
-
             if "AMOUNT" in col:
                 df[col] = df[col].fillna(0).apply(self.clean_amount)
 
