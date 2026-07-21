@@ -1,7 +1,16 @@
+"""Deterministic candidate generation with cross-field narrative evidence."""
+
+from __future__ import annotations
+
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
+from backend.app.engine.config import ScoringWeights
+from backend.app.engine.matcher.text_evidence import (
+    classify_description_evidence,
+    reference_in_bank_description,
+)
 from backend.app.engine.models.transaction import Transaction
 
 
@@ -21,7 +30,9 @@ class CandidateGenerator:
         ledger_transactions: Sequence[Transaction],
         bank_transactions: Sequence[Transaction],
         max_date_delta_days: int = 2,
+        weights: ScoringWeights | None = None,
     ) -> list[Candidate]:
+        w = weights or ScoringWeights()
         candidates: list[Candidate] = []
 
         for ledger_transaction in ledger_transactions:
@@ -37,32 +48,66 @@ class CandidateGenerator:
                     and ledger_transaction.normalized_reference
                     == bank_transaction.normalized_reference
                 )
-                description_match = (
+                description_exact = (
                     ledger_transaction.normalized_description is not None
                     and ledger_transaction.normalized_description
                     == bank_transaction.normalized_description
                 )
+                ref_in_bank_desc = reference_in_bank_description(
+                    ledger_transaction.normalized_reference or ledger_transaction.reference,
+                    bank_transaction.normalized_description or bank_transaction.description,
+                )
+                # Document numbers (batch-entry-trans) often appear in bank narrations.
+                if not ref_in_bank_desc and ledger_transaction.document_number:
+                    ref_in_bank_desc = reference_in_bank_description(
+                        ledger_transaction.document_number.replace("-", ""),
+                        bank_transaction.normalized_description or bank_transaction.description,
+                        min_length=6,
+                    )
 
-                if not reference_match and date_delta_days > max_date_delta_days:
+                desc_reason = None
+                if not description_exact:
+                    desc_reason = classify_description_evidence(
+                        ledger_transaction.normalized_description
+                        or ledger_transaction.description,
+                        bank_transaction.normalized_description or bank_transaction.description,
+                    )
+
+                # Admit candidates when amount matches and any of: date window,
+                # exact reference, or ledger ref/doc embedded in bank description.
+                if (
+                    not reference_match
+                    and not ref_in_bank_desc
+                    and date_delta_days > max_date_delta_days
+                ):
                     continue
 
                 reasons: list[str] = ["amount_exact"]
-                score = 60.0
+                score = w.amount_exact
 
                 if reference_match:
                     reasons.append("reference_exact")
-                    score += 25.0
+                    score += w.reference_exact
+                elif ref_in_bank_desc:
+                    reasons.append("ref_in_bank_description")
+                    score += w.ref_in_bank_description
 
                 if date_delta_days == 0:
                     reasons.append("date_exact")
-                    score += 15.0
+                    score += w.date_exact
                 elif date_delta_days <= max_date_delta_days:
                     reasons.append("date_window")
-                    score += 10.0
+                    score += w.date_window
 
-                if description_match:
+                if description_exact:
                     reasons.append("description_exact")
-                    score += 5.0
+                    score += w.description_exact
+                elif desc_reason == "description_strong":
+                    reasons.append("description_strong")
+                    score += w.description_partial
+                elif desc_reason == "description_partial":
+                    reasons.append("description_partial")
+                    score += w.description_partial * 0.5
 
                 candidates.append(
                     Candidate(

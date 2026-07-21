@@ -133,3 +133,35 @@ def test_candidate_generator_builds_candidates_from_brown_expected_fixture() -> 
     assert candidates
     assert candidates[0].amount == Decimal("6549.2")
     assert "date_exact" in candidates[0].reasons
+
+
+def test_candidate_scores_ledger_reference_embedded_in_bank_description() -> None:
+    """Bank narrations often carry the ledger reference — that is match evidence."""
+    generator = CandidateGenerator()
+    ledger = [
+        _transaction(
+            row_number=10,
+            transaction_date=date(2026, 1, 2),
+            amount="1500.00",
+            reference="FT26012ABC",
+            normalized_reference="FT26012ABC",
+            description="Supplier payment",
+            normalized_description="SUPPLIER PAYMENT",
+        )
+    ]
+    bank = [
+        _transaction(
+            row_number=20,
+            transaction_date=date(2026, 1, 3),
+            amount="1500.00",
+            description="EFT FT26012ABC VENDOR SETTLEMENT",
+            normalized_description="EFT FT26012ABC VENDOR SETTLEMENT",
+            source=TransactionSource.BANK,
+        )
+    ]
+
+    candidates = generator.generate(ledger, bank, max_date_delta_days=2)
+
+    assert len(candidates) == 1
+    assert "ref_in_bank_description" in candidates[0].reasons
+    assert candidates[0].score >= 80.0  # 60 amount + 20 ref-in-desc + 10 date window

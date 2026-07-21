@@ -23,3 +23,20 @@ htmlcov/
 # OS/editor noise
 .DS_Store
 Thumbs.db
+
+# Excel temporary files
+~$*.xlsx
+
+# Generated outputs
+output/
+
+# Input data
+input/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# IDE
+.idea/
+.vscode/

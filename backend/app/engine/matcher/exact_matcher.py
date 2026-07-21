@@ -1,6 +1,8 @@
 from collections.abc import Hashable, Sequence
 from decimal import Decimal
 
+from backend.app.engine.config import ScoringWeights
+
 from .candidate_generator import Candidate, CandidateGenerator
 from .match import MatchResult
 from ..models.transaction import Transaction
@@ -15,11 +17,13 @@ class ExactMatcher:
         ledger_transactions: Sequence[Transaction],
         bank_transactions: Sequence[Transaction],
         max_date_delta_days: int = 2,
+        weights: ScoringWeights | None = None,
     ) -> list[MatchResult]:
         candidates = self.candidate_generator.generate(
             ledger_transactions=ledger_transactions,
             bank_transactions=bank_transactions,
             max_date_delta_days=max_date_delta_days,
+            weights=weights,
         )
         candidate_by_ledger = self._select_best_candidates(candidates)
         results: list[MatchResult] = []
